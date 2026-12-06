@@ -147,8 +147,10 @@ func configureQuicAgentLogging() {
 func quicConfig() *quic.Config {
 	return &quic.Config{
 		HandshakeIdleTimeout:           15 * time.Second,
-		MaxIdleTimeout:                 2 * time.Minute,
-		KeepAlivePeriod:                10 * time.Second,
+		MaxIdleTimeout:                 5 * time.Minute,
+		KeepAlivePeriod:                5 * time.Second,
+		DisablePathMTUDiscovery:        true,
+		InitialPacketSize:              1200,
 		MaxIncomingStreams:             8192,
 		InitialStreamReceiveWindow:     512 << 10,
 		MaxStreamReceiveWindow:         2 << 20,

@@ -653,6 +653,43 @@ func addUdpIptablesRule(subnet string) error {
 	return nil
 }
 
+// addAgentBypassRules protects the agent's own address from the transparent-proxy
+// interception. Inserted at position 1 in OUTPUT so they precede the subnet rules:
+// locally-originated traffic to the agent itself (notably the UDP/QUIC control
+// channel) returns early and routes normally instead of being TPROXY'd/REDIRECTed.
+func addAgentBypassRules(agentIP string) error {
+	ipt := "iptables"
+	host := agentIP + "/32"
+	if strings.Contains(agentIP, ":") {
+		ipt = "ip6tables"
+		host = agentIP + "/128"
+	}
+	if out, err := iptCmd(ipt, "-t", "mangle", "-I", "OUTPUT", "1",
+		"-d", host, "-p", "udp", "-j", "RETURN").CombinedOutput(); err != nil {
+		return fmt.Errorf("%s mangle bypass add failed: %v - %s", ipt, err, out)
+	}
+	if out, err := iptCmd(ipt, "-t", "nat", "-I", "OUTPUT", "1",
+		"-d", host, "-p", "tcp", "-j", "RETURN").CombinedOutput(); err != nil {
+		return fmt.Errorf("%s nat bypass add failed: %v - %s", ipt, err, out)
+	}
+	logVerbose("%s: added control-channel bypass for agent %s", ipt, agentIP)
+	return nil
+}
+
+// removeAgentBypassRules tears down the bypass installed by addAgentBypassRules.
+func removeAgentBypassRules(agentIP string) error {
+	ipt := "iptables"
+	host := agentIP + "/32"
+	if strings.Contains(agentIP, ":") {
+		ipt = "ip6tables"
+		host = agentIP + "/128"
+	}
+	iptCmd(ipt, "-t", "mangle", "-D", "OUTPUT", "-d", host, "-p", "udp", "-j", "RETURN").Run()
+	iptCmd(ipt, "-t", "nat", "-D", "OUTPUT", "-d", host, "-p", "tcp", "-j", "RETURN").Run()
+	logVerbose("%s: removed control-channel bypass for agent %s", ipt, agentIP)
+	return nil
+}
+
 func removeUdpIptablesRule(subnet string) error {
 	ipt := "iptables"
 	if isIPv6Subnet(subnet) {

@@ -1576,6 +1576,9 @@ func removeIptablesRule(subnet string) error {
 	return nil
 }
 
+func addAgentBypassRules(agentIP string) error    { return nil }
+func removeAgentBypassRules(agentIP string) error { return nil }
+
 func addUdpIptablesRule(subnet string) error {
 
 	return nil

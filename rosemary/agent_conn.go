@@ -178,6 +178,10 @@ func cleanupAgentConn(connID string) {
 				removeIcmpIptablesRule(subnet)
 				removeRoute(subnet)
 			}
+			if ip, ok := agentBypassIPs.LoadAndDelete(agentID); ok {
+				activeAgentBypass.Delete(ip.(string))
+				removeAgentBypassRules(ip.(string))
+			}
 		})
 		pendingSubnetCleanups.Store(agentID, t)
 	}
@@ -514,6 +518,20 @@ func autoDiscoverSubnetDNS(agentID string, subnets []string) {
 
 // registerAgentSubnets sets up routing/iptables for each subnet the agent owns.
 func registerAgentSubnets(agentID string, subnets []string, agentIP string) {
+	// The agent lives inside a subnet it advertises, and its control channel is UDP
+	// (QUIC). Install a high-priority bypass for the agent's own /32 FIRST, so the
+	// server's packets back to the agent are never pulled into the subnet TPROXY/
+	// REDIRECT rules - otherwise the control channel is severed the instant the
+	// subnet registers (register_ok never arrives, agent reaped at stale timeout).
+	if isPrivileged() && agentIP != "" {
+		if _, loaded := activeAgentBypass.LoadOrStore(agentIP, struct{}{}); !loaded {
+			if err := addAgentBypassRules(agentIP); err != nil {
+				log.Printf("Failed to add control-channel bypass for %s: %v", agentIP, err)
+				activeAgentBypass.Delete(agentIP)
+			}
+		}
+		agentBypassIPs.Store(agentID, agentIP)
+	}
 	for _, subnet := range subnets {
 		routingTable.AddRoute(subnet, agentID)
 		if isPrivileged() {

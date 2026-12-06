@@ -503,6 +503,11 @@ var recentForwardsByAgent sync.Map
 var pendingSubnetCleanups sync.Map
 var activeSubnetRules sync.Map
 
+// Control-channel interception bypass: the agent's own address must never be pulled
+// into the subnet TPROXY/REDIRECT rules, or the server severs its own link to the agent.
+var agentBypassIPs sync.Map    // agentID -> agentIP (for cleanup on disconnect)
+var activeAgentBypass sync.Map // agentIP -> struct{} (idempotency across reconnects)
+
 func restoreAgentForwards(agentID string) {
 	val, ok := recentForwardsByAgent.LoadAndDelete(agentID)
 	if !ok {
@@ -3686,7 +3691,7 @@ func startREPL() {
     ██   ██  ██████  ███████ ███████ ██      ██ ██   ██ ██   ██    ██    
 
                                                                     Coded by blue0x1
-                                                                    Version: 1.2.0
+                                                                    Version: 1.3.0
 `
 
 	if useANSI {
@@ -3699,7 +3704,7 @@ func startREPL() {
     ██   ██  ██████  ███████ ███████ ██      ██ ██   ██ ██   ██    ██
 ` + colorDim + `
                                                                     Coded by blue0x1
-                                                                    Version: 1.2.0
+                                                                    Version: 1.3.0
 ` + colorReset
 	}
 

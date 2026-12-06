@@ -59,6 +59,9 @@ func removeIptablesRule(subnet string) error {
 	return fmt.Errorf("iptables is only supported on Linux/Windows")
 }
 
+func addAgentBypassRules(agentIP string) error    { return nil }
+func removeAgentBypassRules(agentIP string) error { return nil }
+
 func addUdpIptablesRule(subnet string) error {
 	return fmt.Errorf("UDP iptables is only supported on Linux/Windows")
 }
